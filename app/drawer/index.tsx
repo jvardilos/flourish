@@ -1,33 +1,64 @@
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, Pressable, ActivityIndicator, StyleSheet } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
 import Header from '@/components/Header';
+import { fetchHome } from '@/lib/api';
 
 export default function HomeScreen() {
+  const { data, isError, refetch, isFetching } = useQuery({
+    queryKey: ['home'],
+    queryFn: fetchHome,
+    enabled: false, // don't fetch on mount — wait for button press
+  });
+
   return (
     <View style={styles.container}>
       <Header title="Home" />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.hero}>
-          <Text style={styles.greeting}>Good morning.</Text>
-          <Text style={styles.subGreeting}>Take a moment to be still.</Text>
+          <Text style={styles.greeting}>{data?.greeting ?? 'Good morning.'}</Text>
+          <Text style={styles.subGreeting}>{data?.sub_greeting ?? 'Take a moment to be still.'}</Text>
         </View>
 
         <View style={styles.divider} />
 
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Today's Pause</Text>
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>A Moment of Rest</Text>
-            <Text style={styles.cardSubtitle}>5 min · Guided stillness</Text>
-          </View>
-        </View>
+        <Pressable
+          style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
+          onPress={() => refetch()}
+        >
+          {isFetching ? (
+            <ActivityIndicator color="#142119" />
+          ) : (
+            <Text style={styles.buttonText}>Load from API</Text>
+          )}
+        </Pressable>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Continue Listening</Text>
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>The Deeper Story</Text>
-            <Text style={styles.cardSubtitle}>Episode 12 · 18 min remaining</Text>
-          </View>
-        </View>
+        {isError && (
+          <Text style={styles.error}>Could not reach API. Is the Go server running?</Text>
+        )}
+
+        {data && (
+          <>
+            <View style={styles.section}>
+              <Text style={styles.sectionLabel}>Today's Pause</Text>
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>{data.todays_pause.title}</Text>
+                <Text style={styles.cardSubtitle}>
+                  {data.todays_pause.duration} · {data.todays_pause.type}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.section}>
+              <Text style={styles.sectionLabel}>Continue Listening</Text>
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>{data.continue_listening.title}</Text>
+                <Text style={styles.cardSubtitle}>
+                  Episode {data.continue_listening.episode_number} · {data.continue_listening.minutes_remaining} min remaining
+                </Text>
+              </View>
+            </View>
+          </>
+        )}
       </ScrollView>
     </View>
   );
@@ -62,6 +93,30 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: '#2A4033',
     marginBottom: 32,
+  },
+  button: {
+    backgroundColor: '#C8A96E',
+    borderRadius: 10,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginBottom: 32,
+  },
+  buttonPressed: {
+    opacity: 0.75,
+  },
+  buttonText: {
+    color: '#142119',
+    fontSize: 14,
+    fontWeight: '600',
+    letterSpacing: 1.5,
+    textTransform: 'uppercase',
+  },
+  error: {
+    color: '#E07070',
+    fontSize: 13,
+    textAlign: 'center',
+    marginBottom: 24,
+    letterSpacing: 0.3,
   },
   section: {
     marginBottom: 28,
